@@ -1,180 +1,260 @@
-import { Image } from 'expo-image';
-import { SymbolView } from 'expo-symbols';
-import { Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  View,
+  Text,
+  TextInput,
+  Pressable,
+  Alert,
+  ActivityIndicator,
+  StyleSheet,
+  Platform,
+} from 'react-native';
+import { useState } from 'react';
 
-import { ExternalLink } from '@/components/external-link';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Collapsible } from '@/components/ui/collapsible';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { router } from 'expo-router';
 
-export default function TabTwoScreen() {
-  const safeAreaInsets = useSafeAreaInsets();
-  const insets = {
-    ...safeAreaInsets,
-    bottom: safeAreaInsets.bottom + BottomTabInset + Spacing.three,
+const API_URL =
+  Platform.OS === 'web'
+    ? 'http://localhost:5000'
+    : 'http://192.168.1.2:5000';
+
+export default function Explore() {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleLogin = async () => {
+    if (!email.trim()) {
+      Alert.alert('Validation', 'Please enter your email');
+      return;
+    }
+
+    if (!password) {
+      Alert.alert('Validation', 'Please enter your password');
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      console.log('Connecting to:', `${API_URL}/login`);
+
+      const response = await fetch(`${API_URL}/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email: email.trim(),
+          password,
+        }),
+      });
+
+      const responseText = await response.text();
+
+      let data;
+
+      try {
+        data = JSON.parse(responseText);
+      } catch {
+        console.error('Invalid server response:', responseText);
+
+        Alert.alert(
+          'Server Error',
+          'The backend returned an invalid response. Check server.js.'
+        );
+
+        return;
+      }
+
+      console.log('Login response status:', response.status);
+      console.log('Login response:', data);
+
+      if (!response.ok) {
+        Alert.alert(
+          'Login Failed',
+          data.message || 'Invalid email or password.'
+        );
+        return;
+      }
+
+      // Get the logged-in user from the backend.
+      const loggedInUser = data.user;
+
+      if (!loggedInUser || loggedInUser.id == null) {
+        Alert.alert(
+          'Login Error',
+          'Login succeeded, but the backend did not return a user ID.'
+        );
+        return;
+      }
+
+      const userId = String(loggedInUser.id);
+
+      console.log('Logged-in user ID:', userId);
+      console.log('Academic year:', loggedInUser.year);
+      console.log('Branch:', loggedInUser.branch);
+
+      // Navigate according to the user's academic details.
+      if (loggedInUser.year && loggedInUser.branch) {
+        router.replace({
+          pathname: '/home',
+          params: {
+            userId,
+          },
+        });
+      } else {
+        router.replace({
+          pathname: '/year',
+          params: {
+            userId,
+          },
+        });
+      }
+    } catch (error) {
+      console.error('Login connection error:', error);
+
+      Alert.alert(
+        'Connection Error',
+        'Cannot connect to the backend. Make sure server.js is running on port 5000.'
+      );
+    } finally {
+      setLoading(false);
+    }
   };
-  const theme = useTheme();
-
-  const contentPlatformStyle = Platform.select({
-    android: {
-      paddingTop: insets.top,
-      paddingLeft: insets.left,
-      paddingRight: insets.right,
-      paddingBottom: insets.bottom,
-    },
-    web: {
-      paddingTop: Spacing.six,
-      paddingBottom: Spacing.four,
-    },
-  });
 
   return (
-    <ScrollView
-      style={[styles.scrollView, { backgroundColor: theme.background }]}
-      contentInset={insets}
-      contentContainerStyle={[styles.contentContainer, contentPlatformStyle]}>
-      <ThemedView style={styles.container}>
-        <ThemedView style={styles.titleContainer}>
-          <ThemedText type="subtitle">Explore</ThemedText>
-          <ThemedText style={styles.centerText} themeColor="textSecondary">
-            This starter app includes example{'\n'}code to help you get started.
-          </ThemedText>
+    <View style={styles.container}>
+      <Text style={styles.appName}>StudyKaro</Text>
 
-          <ExternalLink href="https://docs.expo.dev" asChild>
-            <Pressable style={({ pressed }) => pressed && styles.pressed}>
-              <ThemedView type="backgroundElement" style={styles.linkButton}>
-                <ThemedText type="link">Expo documentation</ThemedText>
-                <SymbolView
-                  tintColor={theme.text}
-                  name={{ ios: 'arrow.up.right.square', android: 'link', web: 'link' }}
-                  size={12}
-                />
-              </ThemedView>
-            </Pressable>
-          </ExternalLink>
-        </ThemedView>
+      <Text style={styles.tagline}>
+        Your learning journey starts here.
+      </Text>
 
-        <ThemedView style={styles.sectionsWrapper}>
-          <Collapsible title="File-based routing">
-            <ThemedText type="small">
-              This app has two screens: <ThemedText type="code">src/app/index.tsx</ThemedText> and{' '}
-              <ThemedText type="code">src/app/explore.tsx</ThemedText>
-            </ThemedText>
-            <ThemedText type="small">
-              The layout file in <ThemedText type="code">src/app/_layout.tsx</ThemedText> sets up
-              the tab navigator.
-            </ThemedText>
-            <ExternalLink href="https://docs.expo.dev/router/introduction">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
+      <Text style={styles.heading}>Login</Text>
 
-          <Collapsible title="Android, iOS, and web support">
-            <ThemedView type="backgroundElement" style={styles.collapsibleContent}>
-              <ThemedText type="small">
-                You can open this project on Android, iOS, and the web. To open the web version,
-                press <ThemedText type="smallBold">w</ThemedText> in the terminal running this
-                project.
-              </ThemedText>
-              <Image
-                source={require('@/assets/images/tutorial-web.png')}
-                style={styles.imageTutorial}
-              />
-            </ThemedView>
-          </Collapsible>
+      <TextInput
+        placeholder="Email address"
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoCorrect={false}
+        value={email}
+        onChangeText={setEmail}
+        editable={!loading}
+        style={styles.input}
+      />
 
-          <Collapsible title="Images">
-            <ThemedText type="small">
-              For static images, you can use the <ThemedText type="code">@2x</ThemedText> and{' '}
-              <ThemedText type="code">@3x</ThemedText> suffixes to provide files for different
-              screen densities.
-            </ThemedText>
-            <Image source={require('@/assets/images/react-logo.png')} style={styles.imageReact} />
-            <ExternalLink href="https://reactnative.dev/docs/images">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
+      <TextInput
+        placeholder="Password"
+        secureTextEntry
+        value={password}
+        onChangeText={setPassword}
+        editable={!loading}
+        onSubmitEditing={handleLogin}
+        style={styles.input}
+      />
 
-          <Collapsible title="Light and dark mode components">
-            <ThemedText type="small">
-              This template has light and dark mode support. The{' '}
-              <ThemedText type="code">useColorScheme()</ThemedText> hook lets you inspect what the
-              user&apos;s current color scheme is, and so you can adjust UI colors accordingly.
-            </ThemedText>
-            <ExternalLink href="https://docs.expo.dev/develop/user-interface/color-themes/">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
+      <Pressable
+        onPress={handleLogin}
+        disabled={loading}
+        style={[
+          styles.loginButton,
+          loading && styles.disabledButton,
+        ]}
+      >
+        {loading ? (
+          <ActivityIndicator color="#FFFFFF" />
+        ) : (
+          <Text style={styles.loginButtonText}>Login</Text>
+        )}
+      </Pressable>
 
-          <Collapsible title="Animations">
-            <ThemedText type="small">
-              This template includes an example of an animated component. The{' '}
-              <ThemedText type="code">src/components/ui/collapsible.tsx</ThemedText> component uses
-              the powerful <ThemedText type="code">react-native-reanimated</ThemedText> library to
-              animate opening this hint.
-            </ThemedText>
-          </Collapsible>
-        </ThemedView>
-        {Platform.OS === 'web' && <WebBadge />}
-      </ThemedView>
-    </ScrollView>
+      <Text style={styles.signupLabel}>
+        Don't have an account?
+      </Text>
+
+      <Pressable
+        disabled={loading}
+        onPress={() => router.push('/signup')}
+      >
+        <Text style={styles.signupButton}>
+          Create Account
+        </Text>
+      </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  scrollView: {
-    flex: 1,
-  },
-  contentContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-  },
   container: {
-    maxWidth: MaxContentWidth,
-    flexGrow: 1,
-  },
-  titleContainer: {
-    gap: Spacing.three,
-    alignItems: 'center',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.six,
-  },
-  centerText: {
-    textAlign: 'center',
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-  linkButton: {
-    flexDirection: 'row',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.five,
+    flex: 1,
+    backgroundColor: '#FFF8FB',
+    paddingHorizontal: 25,
     justifyContent: 'center',
-    gap: Spacing.one,
+  },
+
+  appName: {
+    fontSize: 34,
+    fontWeight: 'bold',
+    textAlign: 'center',
+    color: '#E74786',
+  },
+
+  tagline: {
+    fontSize: 14,
+    textAlign: 'center',
+    color: '#88808A',
+    marginTop: 8,
+  },
+
+  heading: {
+    fontSize: 25,
+    fontWeight: 'bold',
+    color: '#29232E',
+    marginTop: 45,
+    marginBottom: 5,
+  },
+
+  input: {
+    borderWidth: 1,
+    borderColor: '#E8DCE3',
+    borderRadius: 12,
+    padding: 16,
+    marginTop: 18,
+    backgroundColor: '#FFFFFF',
+    fontSize: 15,
+  },
+
+  loginButton: {
+    backgroundColor: '#E74786',
+    padding: 16,
+    borderRadius: 12,
+    marginTop: 25,
     alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 54,
   },
-  sectionsWrapper: {
-    gap: Spacing.five,
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.three,
+
+  disabledButton: {
+    opacity: 0.6,
   },
-  collapsibleContent: {
-    alignItems: 'center',
+
+  loginButtonText: {
+    fontSize: 17,
+    fontWeight: 'bold',
+    color: '#FFFFFF',
   },
-  imageTutorial: {
-    width: '100%',
-    aspectRatio: 296 / 171,
-    borderRadius: Spacing.three,
-    marginTop: Spacing.two,
+
+  signupLabel: {
+    textAlign: 'center',
+    marginTop: 25,
+    color: '#88808A',
   },
-  imageReact: {
-    width: 100,
-    height: 100,
-    alignSelf: 'center',
+
+  signupButton: {
+    textAlign: 'center',
+    marginTop: 10,
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#E74786',
   },
 });
